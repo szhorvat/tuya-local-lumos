@@ -1,0 +1,312 @@
+# Lumos sunrise alarm clock: one combined light in Home Assistant.
+# Optional Home Assistant package; needs the updated device description from
+# this repository. See README.md for how to install it. Tested with Home
+# Assistant 2026.11.3 through 2026.12.4.
+#
+# Builds "Lumos" (light.lumos) from Tuya Local's entities for the lamp: three
+# mode lights (Monochromatic, Candlelit, ambient effects), the Sunrise effect
+# button and the Ambient effect sensor. Their entity ids are set ONCE, in the
+# SETTINGS block at the top of the template section below.
+#
+# All 11 app modes are effects of light.lumos. A plain "turn on" restores the
+# last used mode (input_select.lumos_last_mode, kept up to date
+# automatically). Picking a colour switches to Monochromatic.
+#
+# Colour correction: the lamp drives its LEDs without gamma correction, so
+# colours look washed out. The Lumos light works in RGB and raises each colour
+# channel to the power "Lumos colour gamma" (input_number.lumos_colour_gamma)
+# before sending it; it shows the colour you picked (the reverse correction).
+# 1.0 = no correction. White balance: the lamp's white (all channels equal) is
+# bluish; after the gamma correction each channel is scaled by its strength
+# (input_number.lumos_white_red/green/blue, 1-255, 255 = unchanged). The lamp
+# takes only hue and saturation, so only the ratio between channels matters
+# (pure colours stay pure). Calibrate with gamma 1.0 by finding the RGB colour
+# that looks neutral white; its three values are the strengths. There is no
+# colour temperature slider.
+
+template:
+  # ===========================================================================
+  # SETTINGS: the Tuya Local entities this package uses. If HA gives them
+  # other ids (e.g. with an area prefix), change them here, and only here.
+  # The "&name" labels let the script further down reuse these values.
+  # ===========================================================================
+  - variables:
+      # Monochromatic (colour) mode light
+      tuya_color_light: &tuya_color_light light.lumos_color_light
+      # Ambient effects light
+      tuya_ambient_light: &tuya_ambient_light light.lumos_ambient_light
+      # Candlelit (night light) mode light
+      tuya_night_light: &tuya_night_light light.lumos_nightlight
+      # Sunrise effect button
+      tuya_sunrise_effect: &tuya_sunrise_effect button.lumos_sunrise_effect
+      # Ambient effect sensor
+      tuya_ambient_effect: &tuya_ambient_effect sensor.lumos_ambient_effect
+    # =========================================================================
+    light:
+      - name: Lumos
+        unique_id: lumos_combined_light
+        icon: mdi:lamp
+        state: >
+          {{ is_state(tuya_color_light, 'on')
+             or is_state(tuya_ambient_light, 'on')
+             or is_state(tuya_night_light, 'on') }}
+        level: >
+          {% if is_state(tuya_ambient_light, 'on') %}
+            {{ state_attr(tuya_ambient_light, 'brightness') }}
+          {% elif is_state(tuya_color_light, 'on') %}
+            {{ state_attr(tuya_color_light, 'brightness') }}
+          {% elif is_state(tuya_night_light, 'on') %}
+            {{ state_attr(tuya_night_light, 'brightness') }}
+          {% else %}
+            {{ none }}
+          {% endif %}
+        effect_list: >
+          {{ ['Candlelit', 'Monochromatic', 'Rainbow', 'Dawn', 'Breathe',
+              'Oceanic', 'Aurora', 'Jungle', 'Melody', 'Sunrise', 'Rhythm'] }}
+        effect: >
+          {% if is_state(tuya_color_light, 'on') %}
+            Monochromatic
+          {% elif is_state(tuya_night_light, 'on') %}
+            Candlelit
+          {% elif is_state(tuya_ambient_light, 'on') %}
+            {% set e = state_attr(tuya_ambient_light, 'effect')
+               or states(tuya_ambient_effect) %}
+            {{ e if e not in ['unknown', 'unavailable'] else none }}
+          {% else %}
+            {{ none }}
+          {% endif %}
+        # Colour as picked: the lamp's colour with white balance and gamma
+        # undone, scaled so that the strongest channel is 255.
+        rgb: >
+          {% set c = state_attr(tuya_color_light, 'rgb_color') %}
+          {% if is_state(tuya_color_light, 'on') and c %}
+            {% set k = 1 / (states('input_number.lumos_colour_gamma')
+                            | float(1)) %}
+            {% set w = [states('input_number.lumos_white_red') | float(255),
+                        states('input_number.lumos_white_green') | float(255),
+                        states('input_number.lumos_white_blue') | float(255)] %}
+            {% set x = [(c[0] / w[0]) ** k, (c[1] / w[1]) ** k,
+                        (c[2] / w[2]) ** k] %}
+            {% set m = [x | max, 0.000001] | max %}
+            {{ [(255 * x[0] / m) | round | int, (255 * x[1] / m) | round | int,
+                (255 * x[2] / m) | round | int] }}
+          {% else %}
+            {{ none }}
+          {% endif %}
+        turn_on:
+          - action: script.lumos_set_mode
+            data:
+              mode: "{{ states('input_select.lumos_last_mode') }}"
+              brightness: "{{ brightness | default(0) }}"
+        turn_off:
+          - variables:
+              active: >
+                {{ [tuya_color_light, tuya_ambient_light,
+                    tuya_night_light] | select('is_state', 'on') | list }}
+          - if: "{{ active | count > 0 }}"
+            then:
+              - action: light.turn_off
+                target:
+                  entity_id: "{{ active }}"
+        set_level:
+          - variables:
+              active: >
+                {{ [tuya_color_light, tuya_ambient_light,
+                    tuya_night_light] | select('is_state', 'on') | list }}
+          - if: "{{ active | count > 0 }}"
+            then:
+              - action: light.turn_on
+                target:
+                  entity_id: "{{ active[0] }}"
+                data:
+                  brightness: "{{ brightness }}"
+            else:
+              - action: script.lumos_set_mode
+                data:
+                  mode: "{{ states('input_select.lumos_last_mode') }}"
+                  brightness: "{{ brightness }}"
+        set_effect:
+          - action: script.lumos_set_mode
+            data:
+              mode: "{{ effect }}"
+              brightness: "{{ brightness | default(0) }}"
+        # HA hands over the picked colour as r, g, b (0-255). Each channel is
+        # raised to the power gamma, then scaled by its white balance strength;
+        # HA converts the result to hue/saturation for the Tuya colour light.
+        set_rgb:
+          - variables:
+              gamma: "{{ states('input_number.lumos_colour_gamma') | float(1) }}"
+              corrected: >
+                {% set w = [states('input_number.lumos_white_red') | float(255),
+                            states('input_number.lumos_white_green') | float(255),
+                            states('input_number.lumos_white_blue') | float(255)] %}
+                {{ [(w[0] * (r / 255) ** gamma) | round | int,
+                    (w[1] * (g / 255) ** gamma) | round | int,
+                    (w[2] * (b / 255) ** gamma) | round | int] }}
+          - action: light.turn_on
+            target:
+              entity_id: "{{ tuya_color_light }}"
+            data: >
+              {% set d = {'rgb_color': corrected} %}
+              {{ dict(d, brightness=brightness) if brightness is defined else d }}
+
+input_select:
+  lumos_last_mode:
+    name: Lumos last mode
+    icon: mdi:history
+    # No "initial": HA restores the last value after a restart.
+    options:
+      - Sunrise
+      - Candlelit
+      - Monochromatic
+      - Rainbow
+      - Dawn
+      - Breathe
+      - Oceanic
+      - Aurora
+      - Jungle
+      - Melody
+      - Rhythm
+
+# Colour calibration. Each slider starts at its "initial" value at every HA
+# start: changes made with a slider last only until the next restart. To keep
+# new values, write them into the "initial" lines below.
+#
+# The initial values were found by eye on one lamp; yours may need others.
+# - White balance: with gamma 1.0 (no correction), the lamp had to be set to
+#   about RGB 255, 220, 100 to match a 6500 K reference bulb, comparing the
+#   light reflected off a wall. These values are the strengths.
+# - Gamma: chosen afterwards on pale colours.
+input_number:
+  lumos_colour_gamma:
+    name: Lumos colour gamma
+    icon: mdi:tune-variant
+    # 1.0 = no correction.
+    initial: 2.8
+    min: 1.0
+    max: 4.0
+    step: 0.1
+    mode: slider
+  # White balance strengths, applied after the gamma correction
+  # (1-255, 255 = unchanged).
+  lumos_white_red:
+    name: Lumos white balance red
+    icon: mdi:alpha-r-circle-outline
+    initial: 255
+    min: 1
+    max: 255
+    step: 1
+    mode: slider
+  lumos_white_green:
+    name: Lumos white balance green
+    icon: mdi:alpha-g-circle-outline
+    initial: 220
+    min: 1
+    max: 255
+    step: 1
+    mode: slider
+  lumos_white_blue:
+    name: Lumos white balance blue
+    icon: mdi:alpha-b-circle-outline
+    initial: 100
+    min: 1
+    max: 255
+    step: 1
+    mode: slider
+
+script:
+  lumos_set_mode:
+    alias: Lumos set mode
+    description: >
+      Switches the Lumos lamp to one of its 11 app modes, optionally with a
+      brightness (1-255; 0 keeps the mode's own stored brightness).
+    icon: mdi:weather-sunset
+    mode: restart
+    fields:
+      mode:
+        description: Candlelit, Monochromatic or one of the 9 ambient effects.
+        example: Sunrise
+      brightness:
+        description: Brightness 1-255, or 0 for the mode's stored brightness.
+        example: 128
+    # The Tuya Local entities, from the SETTINGS block at the top.
+    variables:
+      tuya_color_light: *tuya_color_light
+      tuya_ambient_light: *tuya_ambient_light
+      tuya_night_light: *tuya_night_light
+      tuya_sunrise_effect: *tuya_sunrise_effect
+      tuya_ambient_effect: *tuya_ambient_effect
+    sequence:
+      - variables:
+          level: "{{ brightness | default(0) | int(0) }}"
+      - choose:
+          - conditions: "{{ mode == 'Monochromatic' }}"
+            sequence:
+              - action: light.turn_on
+                target:
+                  entity_id: "{{ tuya_color_light }}"
+                data: "{{ {'brightness': level} if level > 0 else {} }}"
+          - conditions: "{{ mode == 'Candlelit' }}"
+            sequence:
+              - action: light.turn_on
+                target:
+                  entity_id: "{{ tuya_night_light }}"
+                data: "{{ {'brightness': level} if level > 0 else {} }}"
+        default:
+          # Ambient effects. Tuya Local can change the effect only once it
+          # knows DP 103; until then the sensor is unknown. The Sunrise effect
+          # button writes a complete value (resets effect colours and speed).
+          - if: >
+              {{ states(tuya_ambient_effect)
+                 in ['unknown', 'unavailable'] }}
+            then:
+              - action: button.press
+                target:
+                  entity_id: "{{ tuya_sunrise_effect }}"
+              - wait_template: >
+                  {{ states(tuya_ambient_effect)
+                     not in ['unknown', 'unavailable'] }}
+                timeout: 5
+                continue_on_timeout: false
+          - if: >
+              {{ not (mode == 'Sunrise'
+                      and is_state(tuya_ambient_light, 'on')
+                      and is_state(tuya_ambient_effect, 'Sunrise')) }}
+            then:
+              - action: light.turn_on
+                target:
+                  entity_id: "{{ tuya_ambient_light }}"
+                data:
+                  effect: "{{ mode }}"
+          # Each effect keeps its own brightness, which the device restores
+          # on an effect change; set the requested one after that.
+          - if: "{{ level > 0 }}"
+            then:
+              - delay: 1
+              - action: light.turn_on
+                target:
+                  entity_id: "{{ tuya_ambient_light }}"
+                data:
+                  brightness: "{{ level }}"
+
+automation:
+  - id: lumos_remember_last_mode
+    alias: Lumos remember last mode
+    description: Keeps input_select.lumos_last_mode in step with the lamp.
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: light.lumos
+        attribute: effect
+    conditions:
+      - condition: template
+        value_template: >
+          {{ trigger.to_state.attributes.effect is not none
+             and trigger.to_state.attributes.effect
+                 != states('input_select.lumos_last_mode') }}
+    actions:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.lumos_last_mode
+        data:
+          option: "{{ trigger.to_state.attributes.effect }}"
