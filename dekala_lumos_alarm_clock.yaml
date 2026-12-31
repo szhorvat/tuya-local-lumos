@@ -855,6 +855,59 @@ entities:
         name: switch
         type: boolean
 
+  # Sound for Music playback: DP 127 = 4 bytes: track, volume (ignored),
+  # play mode, effect. Option values below are base64 of [track, 0, 1, 0].
+  # Each option writes the complete 4-byte value, as the app does
+  # (repeat one, normal), so it works without knowing the current value. The
+  # device reports DP 127 only when playback changes, not in its status reply,
+  # so this shows "unknown" after a restart until then. Names as in the app
+  # (S01-S07 wake-up sounds, SL1-SL8 sleep sounds), Pink and Brown Noise
+  # corrected. Track 8 (FM radio) is left out: the Radio switch covers it.
+  - entity: select
+    name: Sound
+    icon: "mdi:music-note"
+    dps:
+      - id: 127
+        name: option
+        type: base64
+        optional: true
+        mapping:
+          # The app calls this "No Music"; picking it stops playback.
+          - dps_val: "AAABAA=="  # track 0
+            value: "Off"
+          - dps_val: "AQABAA=="  # track 1
+            value: Forest
+          - dps_val: "AgABAA=="  # track 2
+            value: Ocean
+          - dps_val: "AwABAA=="  # track 3
+            value: Valley Stream
+          - dps_val: "BAABAA=="  # track 4
+            value: Melodic
+          - dps_val: "BQABAA=="  # track 5
+            value: Music Box
+          - dps_val: "BgABAA=="  # track 6
+            value: Wind Chimes
+          - dps_val: "BwABAA=="  # track 7
+            value: Beeping
+          - dps_val: "CQABAA=="  # track 9
+            value: Rain
+          - dps_val: "CgABAA=="  # track 10
+            value: Bonfire
+          - dps_val: "CwABAA=="  # track 11
+            value: Night Whispers
+          - dps_val: "DAABAA=="  # track 12
+            value: Yoga
+          - dps_val: "DQABAA=="  # track 13
+            value: Zen
+          - dps_val: "DgABAA=="  # track 14
+            value: White Noise
+          # The app labels track 16 "Brown Noise"; it sounds like pink noise.
+          - dps_val: "EAABAA=="  # track 16
+            value: Pink Noise
+          # The app labels track 15 "Pink Noise"; it sounds like brown noise.
+          - dps_val: "DwABAA=="  # track 15
+            value: Brown Noise
+
   - entity: switch
     translation_key: radio
     dps:
