@@ -484,9 +484,9 @@ entities:
             value: fade_out
 
   - entity: select
-    translation_key: alarm_x_wake_light_mode
-    translation_placeholders:
-      x: "1"
+    # Plain name (no translation key) so the options can use the app names.
+    name: Alarm 1 wake light mode
+    icon: "mdi:weather-sunset-up"
     category: config
     dps:
       - id: 109
@@ -494,27 +494,29 @@ entities:
         type: base64
         optional: true
         mask: "00000000000000FF000000000000"
+        # App names. Assumes light value = ambient effect id + 1;
+        # 8 = Sunrise is confirmed in the app.
         mapping:
           - dps_val: 0
-            value: no_light
+            value: No light
           - dps_val: 1
-            value: rainbow
+            value: Rainbow
           - dps_val: 2
-            value: candle_flicker
+            value: Dawn
           - dps_val: 3
-            value: romantic_breath
+            value: Breathe
           - dps_val: 4
-            value: quiet_deep_sea
+            value: Oceanic
           - dps_val: 5
-            value: flowing_colors
+            value: Aurora
           - dps_val: 6
-            value: magic_jungle
+            value: Jungle
           - dps_val: 7
-            value: perfect_party
+            value: Melody
           - dps_val: 8
-            value: sunrise_at_sea
+            value: Sunrise
           - dps_val: 9
-            value: dynamic_music
+            value: Rhythm
 
   - entity: number
     translation_key: alarm_x_wake_light_lead_time
@@ -701,9 +703,9 @@ entities:
             value: fade_out
 
   - entity: select
-    translation_key: alarm_x_wake_light_mode
-    translation_placeholders:
-      x: "2"
+    # Plain name (no translation key) so the options can use the app names.
+    name: Alarm 2 wake light mode
+    icon: "mdi:weather-sunset-up"
     category: config
     dps:
       - id: 111
@@ -711,27 +713,29 @@ entities:
         type: base64
         optional: true
         mask: "00000000000000FF000000000000"
+        # App names. Assumes light value = ambient effect id + 1;
+        # 8 = Sunrise is confirmed in the app.
         mapping:
           - dps_val: 0
-            value: no_light
+            value: No light
           - dps_val: 1
-            value: rainbow
+            value: Rainbow
           - dps_val: 2
-            value: candle_flicker
+            value: Dawn
           - dps_val: 3
-            value: romantic_breath
+            value: Breathe
           - dps_val: 4
-            value: quiet_deep_sea
+            value: Oceanic
           - dps_val: 5
-            value: flowing_colors
+            value: Aurora
           - dps_val: 6
-            value: magic_jungle
+            value: Jungle
           - dps_val: 7
-            value: perfect_party
+            value: Melody
           - dps_val: 8
-            value: sunrise_at_sea
+            value: Sunrise
           - dps_val: 9
-            value: dynamic_music
+            value: Rhythm
 
   - entity: number
     translation_key: alarm_x_wake_light_lead_time
