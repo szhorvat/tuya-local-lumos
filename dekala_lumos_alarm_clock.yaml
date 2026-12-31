@@ -757,9 +757,16 @@ entities:
         name: button
         type: boolean
 
-  # Use these once if DP 109 / 111 are still undefined after first pairing.
-  # They write a complete default 14-byte alarm blob so the masked alarm
-  # controls above have a real payload to edit locally afterwards.
+  # The lamp omits DP 109 / 111 from its status reply, so after an HA
+  # restart the alarm controls above cannot change single fields until the
+  # alarm has been changed in the app. These buttons instead write a
+  # complete 14-byte alarm value, after which the controls work. Warning:
+  # this replaces the alarm's settings (time, days, sound, light).
+  # The value is chosen to be harmless and easy to recognise: 12:00, once
+  # (no repeat days), sound Valley, volume 6, 15 min, light Sunrise, lead
+  # time 30 min, snooze on, 9 min, snooze stops sound, radio 0.0. It does not
+  # change the alarm's on/off switch: if the alarm is on, it rings once at
+  # the next 12:00.
   - entity: button
     translation_key: alarm_x_reset
     translation_placeholders:
@@ -772,7 +779,7 @@ entities:
         optional: true
         mapping:
           - value: true
-            dps_val: "AAB/AwAGDwEeAQkAAAA="
+            dps_val: "DAAAAwAGDwgeAQkAAAA="
 
   - entity: button
     translation_key: alarm_x_reset
@@ -786,7 +793,7 @@ entities:
         optional: true
         mapping:
           - value: true
-            dps_val: "AAB/AwAGDwEeAQkAAAA="
+            dps_val: "DAAAAwAGDwgeAQkAAAA="
 
   - entity: switch
     translation_key: music_playback
