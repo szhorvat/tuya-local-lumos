@@ -22,11 +22,10 @@
 
 name: Sunrise alarm clock
 
-# products:
-#   - id: e1xp7w
-#     manufacturer: Dekala
-#     model: Dekala Lumos
-#     model_id: e1xp7w
+products:
+  - id: zekgzhphux3md5mp
+    manufacturer: Dekala
+    model: Lumos
 
 entities:
   - entity: light
