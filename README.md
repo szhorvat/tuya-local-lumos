@@ -6,10 +6,10 @@ It was developed with substantial AI assistance, and tested extensively by hand 
 
 **Where to start:**
 
-- **To test it on your lamp**, read Trying it out.
-- **If you already use the original file**, look through What changed first. One change can affect automations.
-- **If something seems wrong**, check the known problems.
-- **To find out why something works the way it does**, look it up in BACKGROUND.md.
+- **To test it on your lamp**, read [Trying it out](#trying-it-out).
+- **If you already use the original file**, look through [What changed](#what-changed) first. One change can affect automations.
+- **If something seems wrong**, check the [known problems](#known-problems).
+- **To find out why something works the way it does**, look it up in [BACKGROUND.md](BACKGROUND.md).
 
 ## What is included
 
@@ -25,9 +25,9 @@ The **device description** gives access to the functions of the lamp as separate
 
 ### 1. The device description
 
-In `custom_components/tuya_local/devices/`, replace `dekala_lumos_alarm_clock.yaml` with this version, and keep a copy of the original somewhere else. Then reload the lamp's entry in Tuya Local. The product ID in the file may not be that of your lamp, but this does not matter.
+In `custom_components/tuya_local/devices/`, replace `dekala_lumos_alarm_clock.yaml` with [this version](dekala_lumos_alarm_clock.yaml), and keep a copy of the original somewhere else. Then reload the lamp's entry in Tuya Local. The product ID in the file may not be that of your lamp, but [this does not matter](BACKGROUND.md#why-a-different-product-id-is-not-a-problem).
 
-Press the new "Sunrise effect" button. This turns the light on and makes the other effects available. (It is needed once after each restart or reload, because the lamp does not report its current effect by itself. More about this. The light package does it automatically.) Then try the following:
+Press the new "Sunrise effect" button. This turns the light on and makes the other effects available. (It is needed once after each restart or reload, because the lamp does not report its current effect by itself. [More about this](BACKGROUND.md#why-there-is-a-sunrise-effect-button-and-alarm-reset-buttons). The light package does it automatically.) Then try the following:
 
 - **Effects:** the ambient light now has the nine effects of the lamp, such as Sunrise, Oceanic and Aurora. They are well worth trying. Their names should match those in the app.
 - **Lights:** when switching between the color, ambient and night lights, only the active one is shown as on.
@@ -37,11 +37,11 @@ Press the new "Sunrise effect" button. This turns the light on and makes the oth
 
 ### 2. The packages
 
-Copy `lumos_light.yaml` and `lumos_radio.yaml`, or just one of them, to the [packages](https://www.home-assistant.io/docs/configuration/packages/) folder of Home Assistant. Check the entity IDs in the SETTINGS block at the top of each file, and restart Home Assistant.
+Copy [`lumos_light.yaml`](packages/lumos_light.yaml) and [`lumos_radio.yaml`](packages/lumos_radio.yaml), or just one of them, to the [packages](https://www.home-assistant.io/docs/configuration/packages/) folder of Home Assistant. Check the entity IDs in the SETTINGS block at the top of each file, and restart Home Assistant.
 
-**Light:** use the new "Lumos" light in place of the three separate ones. All modes and effects are in its effect list. Colours are much more accurate than with the device description alone: they no longer look pale, and white is more accurate too. The correction was set up by eye on one lamp, and can be adjusted if colours look wrong on yours.
+**Light:** use the new "Lumos" light in place of the three separate ones. All modes and effects are in its effect list. Colours are much more accurate than with the device description alone: they no longer look pale, and white is more accurate too. The correction was set up by eye on one lamp, and [can be adjusted](BACKGROUND.md#how-the-colour-correction-works) if colours look wrong on yours.
 
-**Radio:** turn the radio on, then turn on "Scan stations" and wait for about a minute until it turns itself off. The radio keeps playing after the scan until it is turned off. Now switch between the stations in the "Lumos radio" media player. If it shows the wrong state, see the known problems.
+**Radio:** turn the radio on, then turn on "Scan stations" and wait for about a minute until it turns itself off. The radio keeps playing after the scan until it is turned off. Now switch between the stations in the "Lumos radio" media player. If it shows the wrong state, see the [known problems](#known-problems).
 
 ### Going back
 
@@ -77,21 +77,21 @@ In the opinion of @szhorvat, who uses the lamp every day, these changes are a hu
 
 **Renamed**
 
-- The options of the "wake light mode" selects now have the names used in the Smart Life app. **Automations that set them need updating.** See the old and new names.
+- The options of the "wake light mode" selects now have the names used in the Smart Life app. **Automations that set them need updating.** See the [old and new names](BACKGROUND.md#where-the-names-come-from).
 
 All entities of the original file are still there, with the same IDs. This, and the names of the new entities, may still change before the submission.
 
 ## Known problems
 
-- After a restart or reload, effects and alarm settings cannot be changed until the lamp has reported them. Press "Sunrise effect", or change the alarm in the app. The light package takes care of the effects by itself. (Why?)
-- While an alarm rings, the lamp ignores all light commands. When the alarm is stopped, the light turns off, but may still be shown as on. (More on alarms)
-- If a station scan is started with the radio off, the radio is shown as off afterwards, although it plays. Turning it on before scanning should avoid this. (Why?)
+- After a restart or reload, effects and alarm settings cannot be changed until the lamp has reported them. Press "Sunrise effect", or change the alarm in the app. The light package takes care of the effects by itself. ([Why?](BACKGROUND.md#why-there-is-a-sunrise-effect-button-and-alarm-reset-buttons))
+- While an alarm rings, the lamp ignores all light commands. When the alarm is stopped, the light turns off, but may still be shown as on. ([More on alarms](BACKGROUND.md#how-the-lamp-behaves-around-alarms))
+- If a station scan is started with the radio off, the radio is shown as off afterwards, although it plays. Turning it on before scanning should avoid this. ([Why?](BACKGROUND.md#why-the-radio-switch-depends-on-the-current-track))
 
 ## How this was made
 
 The starting point was the [original description](https://github.com/make-all/tuya-local/blob/2026.12.2/custom_components/tuya_local/devices/dekala_lumos_alarm_clock.yaml) in Tuya Local 2026.12.2, which is the first commit here. The changes were developed with Claude Opus 5.5 and 5.6, and then broken down, using AI assistance, into a logical series of commits. Each can be reviewed on its own, and explains what it changes and why.
 
-The behaviour of the lamp was worked out step by step, by comparing the lamp itself, the Smart Life app, Home Assistant and debug logs. BACKGROUND.md has the results, including the limitations that remain.
+The behaviour of the lamp was worked out step by step, by comparing the lamp itself, the Smart Life app, Home Assistant and debug logs. [BACKGROUND.md](BACKGROUND.md) has the results, including the limitations that remain.
 
 The lamp used for testing has product ID `zekgzhphux3md5mp`. It has buttons and a knob at the top instead of touch controls, a USB-A port, and no wireless charger. The packages were tested with Home Assistant 2026.11.3 through 2026.12.4.
 
