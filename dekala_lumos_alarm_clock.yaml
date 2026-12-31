@@ -916,6 +916,31 @@ entities:
         type: boolean
         optional: true
 
+  # Station scan (DP 131): on starts a full scan (about a minute); the device
+  # turns it off when the scan ends and then reports the station list.
+  - entity: switch
+    name: Scan stations
+    icon: "mdi:radio-tower"
+    dps:
+      - id: 131
+        name: switch
+        type: boolean
+        optional: true
+
+  # Saved stations (DP 132): pairs of bytes, MHz and tenths, in station order.
+  # The device reports it only at the end of a scan, so it is unknown after
+  # a restart until the next scan; to keep the list across restarts, store
+  # it in HA (e.g. a trigger-based template sensor).
+  - entity: sensor
+    name: Radio station list
+    category: diagnostic
+    icon: "mdi:format-list-numbered"
+    dps:
+      - id: 132
+        name: sensor
+        type: base64
+        optional: true
+
   # FM tuning is only available while the radio is on (DP 130).
   - entity: number
     translation_key: radio_frequency
