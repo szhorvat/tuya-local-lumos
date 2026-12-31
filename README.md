@@ -37,7 +37,7 @@ Press the new "Sunrise effect" button. This turns the light on and makes the oth
 
 ### 2. The packages
 
-Copy [`lumos_light.yaml`](packages/lumos_light.yaml) and [`lumos_radio.yaml`](packages/lumos_radio.yaml), or just one of them, to the [packages](https://www.home-assistant.io/docs/configuration/packages/) folder of Home Assistant. Check the entity IDs in the SETTINGS block at the top of each file, and restart Home Assistant.
+Copy [`lumos_light.yaml`](packages/lumos_light.yaml) and [`lumos_radio.yaml`](packages/lumos_radio.yaml), or just one of them, to the [packages](https://www.home-assistant.io/docs/configuration/packages/) folder of Home Assistant. Before using them, adjust the entity IDs in the SETTINGS block at the top of each file to those of your lamp, as they depend on how it is named in Home Assistant. Nothing else in the files needs editing. Then restart Home Assistant.
 
 **Light:** use the new "Lumos" light in place of the three separate ones. All modes and effects are in its effect list. Colours are much more accurate than with the device description alone: they no longer look pale, and white is more accurate too. The correction was set up by eye on one lamp, and [can be adjusted](BACKGROUND.md#how-the-colour-correction-works) if colours look wrong on yours.
 
