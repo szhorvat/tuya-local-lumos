@@ -75,7 +75,11 @@ entities:
             range:
               min: 0
               max: 100
-          - name: v
+          # Named "value", not "v": with "v", Tuya Local writes brightness
+          # here, and the lamp then fades up from dark on every change and
+          # stays dimmer than in the app. As "value", these bytes are kept
+          # and brightness goes to the separate brightness DP, as in the app.
+          - name: value
             bytes: 2
             range:
               min: 0
@@ -159,7 +163,11 @@ entities:
             range:
               min: 0
               max: 100
-          - name: v
+          # Named "value", not "v": with "v", Tuya Local writes brightness
+          # here, and the lamp then fades up from dark on every change and
+          # stays dimmer than in the app. As "value", these bytes are kept
+          # and brightness goes to the separate brightness DP, as in the app.
+          - name: value
             bytes: 2
             range:
               min: 0
