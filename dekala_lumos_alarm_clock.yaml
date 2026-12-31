@@ -808,6 +808,8 @@ entities:
           min: 76
           max: 108
         unit: MHz
+        mapping:
+          - step: 0.1
       - id: 133
         name: decimal
         type: base64
@@ -817,7 +819,9 @@ entities:
           min: 0
           max: 9
         mapping:
+          # step 1 rounds the tenths byte; without it 89.3 is written as 89.2
           - scale: 10
+            step: 1
       - id: 130
         name: available
         type: boolean
