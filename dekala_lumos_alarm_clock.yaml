@@ -1205,6 +1205,49 @@ entities:
         optional: true
     hidden: true
 
+  # Alarm state from DP 126 (one byte per alarm: 0 ringing, 1 snoozed,
+  # 2 stopped). "Idle" covers both "stopped" and "has not rung". The lamp
+  # only reports DP 126 when an alarm changes state (not in its status
+  # reply), so after an HA restart these show unknown until the next ring.
+  # While an alarm rings, the lamp ignores all light commands; when it is
+  # stopped (from HA or the lamp's button), the lamp switches its light off
+  # without reporting it. Tested 2026-12-25 for both alarms.
+  - entity: sensor
+    name: Alarm 1 state
+    class: enum
+    icon: "mdi:alarm"
+    dps:
+      - id: 126
+        name: sensor
+        type: base64
+        optional: true
+        mask: "FF000000"
+        mapping:
+          - dps_val: 0
+            value: Ringing
+          - dps_val: 1
+            value: Snoozed
+          - dps_val: 2
+            value: Idle
+
+  - entity: sensor
+    name: Alarm 2 state
+    class: enum
+    icon: "mdi:alarm"
+    dps:
+      - id: 126
+        name: sensor
+        type: base64
+        optional: true
+        mask: "00FF0000"
+        mapping:
+          - dps_val: 0
+            value: Ringing
+          - dps_val: 1
+            value: Snoozed
+          - dps_val: 2
+            value: Idle
+
   - entity: sensor
     name: Alarm status raw
     category: diagnostic
