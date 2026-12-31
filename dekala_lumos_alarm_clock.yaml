@@ -915,10 +915,29 @@ entities:
   - entity: switch
     translation_key: radio
     dps:
+      # When a sound is picked while the radio plays, the device switches to
+      # the sound but does not report the radio as off. Show the radio as on
+      # only while the playing track (DP 127) is FM (8); commands still write
+      # plain true/false. Until DP 127 is reported, DP 130 is shown as is.
+      # Known issue: after a station scan the lamp plays the radio but does
+      # not report DP 127 as FM, so the switch shows off.
       - id: 130
         name: switch
         type: boolean
         optional: true
+        mapping:
+          - constraint: sound_track
+            conditions:
+              - dps_val: [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16]
+                mapping:
+                  - dps_val: true
+                    value: false
+                    hidden: true
+      - id: 127
+        name: sound_track
+        type: base64
+        optional: true
+        mask: "FF000000"
 
   # Station scan (DP 131): on starts a full scan (about a minute); the device
   # turns it off when the scan ends and then reports the station list.
