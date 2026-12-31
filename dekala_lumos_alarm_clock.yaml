@@ -112,6 +112,36 @@ entities:
           max: 1000
         mapping:
           - step: 10
+      # Effect = DP 103 byte 0 (names as in the Smart Life app). Picking an
+      # effect also turns the lamp on in ambient mode (tested). Changing it
+      # needs the current 45-byte value, which the device sends only when the
+      # effect changes, not in its status reply. After an HA restart, press
+      # the Sunrise effect button or the lamp's top knob once first.
+      - id: 103
+        name: effect
+        type: base64
+        optional: true
+        # Mask: byte 0 (effect id) of the 45-byte value.
+        mask: "FF0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"  # yamllint disable-line rule:line-length
+        mapping:
+          - dps_val: 0
+            value: Rainbow
+          - dps_val: 1
+            value: Dawn
+          - dps_val: 2
+            value: Breathe
+          - dps_val: 3
+            value: Oceanic
+          - dps_val: 4
+            value: Aurora
+          - dps_val: 5
+            value: Jungle
+          - dps_val: 6
+            value: Melody
+          - dps_val: 7
+            value: Sunrise
+          - dps_val: 8
+            value: Rhythm
       - id: 134
         name: light_status
         type: string
@@ -172,6 +202,29 @@ entities:
             range:
               min: 0
               max: 1000
+
+  # Sets the ambient effect to Sunrise by writing a complete DP 103 value:
+  # Sunrise with the colours and speed this lamp reported (the same value on
+  # two dates and when the top knob turns the light on). Turns the lamp on in
+  # Sunrise and lets Tuya Local learn DP 103, which the device omits from its
+  # status reply, so the Ambient light's effect list works afterwards. Also
+  # resets the colour and speed settings held in DP 103 to these values.
+  # Decoded (layout: byte 0 effect id, 7 colour groups of 2-byte H 0-360,
+  # S 0-1000, V 0-1000, byte 43 speed, byte 44 duration): effect 7 (Sunrise);
+  # colours (240, 750, 1000), (240, 810, 500), (194, 870, 750),
+  # (19, 1000, 780), (0, 1000, 1000), two empty groups; speed 4, duration 0.
+  - entity: button
+    name: Sunrise effect
+    icon: "mdi:weather-sunset-up"
+    dps:
+      - id: 103
+        name: button
+        type: base64
+        optional: true
+        mapping:
+          - value: true
+            # yamllint disable-line rule:line-length
+            dps_val: "BwDwAu4D6ADwAyoB9ADCA2YC7gATA+gDDAAAA+gD6AAAAAAAAAAAAAAAAAQA"
 
   # The device has 10 volume steps: the value is the step x 10 (10-100);
   # values within the same ten are the same step, below 10 does nothing.
@@ -984,6 +1037,45 @@ entities:
             value: color_on
           - dps_val: Spec_ON
             value: ambient_on
+
+  # Current ambient effect (DP 103 byte 0), also while the lamp is off or in
+  # another mode (HA hides a light's effect while it is off). Unknown until
+  # the device has reported DP 103 (after a restart: pick an effect in Smart
+  # Life, press Sunrise effect or the lamp's top knob). Useful for template
+  # lights or automations that need the effect while the lamp is off. During
+  # a wake light the lamp puts the alarm's light number here (alarm 8 =
+  # Sunrise), so a Sunrise wake light reads as Rhythm.
+  - entity: sensor
+    name: Ambient effect
+    class: enum
+    category: diagnostic
+    icon: "mdi:palette"
+    dps:
+      - id: 103
+        name: sensor
+        type: base64
+        optional: true
+        # Mask: byte 0 (effect id) of the 45-byte value.
+        mask: "FF0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"  # yamllint disable-line rule:line-length
+        mapping:
+          - dps_val: 0
+            value: Rainbow
+          - dps_val: 1
+            value: Dawn
+          - dps_val: 2
+            value: Breathe
+          - dps_val: 3
+            value: Oceanic
+          - dps_val: 4
+            value: Aurora
+          - dps_val: 5
+            value: Jungle
+          - dps_val: 6
+            value: Melody
+          - dps_val: 7
+            value: Sunrise
+          - dps_val: 8
+            value: Rhythm
 
   - entity: sensor
     name: Color light raw
