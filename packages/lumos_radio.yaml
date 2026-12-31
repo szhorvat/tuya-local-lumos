@@ -1,0 +1,192 @@
+# Lumos sunrise alarm clock: FM radio as one media player in Home Assistant.
+# Optional Home Assistant package; needs the updated device description from
+# this repository. See README.md for how to install it. Tested with Home
+# Assistant 2026.11.3 through 2026.12.4.
+#
+# "Lumos radio" (media_player.lumos_radio): on/off, volume, previous/next
+# station, and the saved stations as sources. The stations come from the
+# lamp's own scan (Tuya Local switch "Scan stations"). The lamp reports the
+# list only at the end of a scan, so this package keeps its own copy
+# (sensor.lumos_radio_stations), which HA restores after a restart. Run a
+# scan once after installing; until then there are no stations to choose.
+#
+# Known issue: right after a scan the player shows "off" although the radio
+# plays, because the radio switch does.
+
+template:
+  # ===========================================================================
+  # SETTINGS: the Tuya Local entities this package uses. If HA gives them
+  # other ids (e.g. with an area prefix), change them here, and only here.
+  # The "&name" labels let the parts further down reuse these values.
+  # ===========================================================================
+  - variables:
+      # Radio on/off switch
+      tuya_radio: &tuya_radio switch.lumos_radio
+      # Radio frequency (only available while the radio is on)
+      tuya_radio_frequency: &tuya_radio_frequency number.lumos_radio_frequency
+      # Volume of whatever plays
+      tuya_volume: &tuya_volume number.lumos_volume
+      # Saved station list, as reported at the end of a scan (raw)
+      tuya_station_list: &tuya_station_list sensor.lumos_radio_station_list
+    # =========================================================================
+    media_player:
+      - name: Lumos radio
+        unique_id: lumos_radio
+        icon: mdi:radio
+        device_class: receiver
+        state: "{{ 'playing' if is_state(tuya_radio, 'on') else 'off' }}"
+        source_list: >
+          {{ state_attr('sensor.lumos_radio_stations', 'stations')
+             | default([], true) | map('string') | map('regex_replace', '$', ' MHz')
+             | list }}
+        # The current station, if it is one of the saved ones (HA accepts only
+        # sources from the list); the title always shows the frequency.
+        source: >
+          {% set f = states(tuya_radio_frequency) | float(0) | round(1) %}
+          {% set saved = state_attr('sensor.lumos_radio_stations', 'stations')
+                         | default([], true) %}
+          {{ (f | string) ~ ' MHz'
+             if is_state(tuya_radio, 'on') and f in saved else none }}
+        media_title: >
+          {% set f = states(tuya_radio_frequency) | float(0) %}
+          {{ 'FM ' ~ (f | round(1) | string) ~ ' MHz'
+             if is_state(tuya_radio, 'on') and f > 0 else none }}
+        volume_level: >
+          {{ (states(tuya_volume) | float(0) / 100) | round(2)
+             if is_state(tuya_radio, 'on') and states(tuya_volume) | is_number
+             else none }}
+        turn_on:
+          - action: switch.turn_on
+            target:
+              entity_id: "{{ tuya_radio }}"
+        turn_off:
+          - action: switch.turn_off
+            target:
+              entity_id: "{{ tuya_radio }}"
+        select_source:
+          - action: script.lumos_radio_tune
+            data:
+              frequency: "{{ source | replace(' MHz', '') | float }}"
+        media_next_track:
+          - action: script.lumos_radio_step
+            data:
+              direction: next
+        media_previous_track:
+          - action: script.lumos_radio_step
+            data:
+              direction: previous
+        # The lamp has 10 volume steps (10-100 %); round to the nearest step.
+        volume_set:
+          - action: number.set_value
+            target:
+              entity_id: "{{ tuya_volume }}"
+            data:
+              value: "{{ [10, [100, ((volume_level * 10) | round(0) * 10) | int] | min] | max }}"
+        volume_up:
+          - action: number.set_value
+            target:
+              entity_id: "{{ tuya_volume }}"
+            data:
+              value: "{{ [100, (states(tuya_volume) | float(0) | int) + 10] | min }}"
+        volume_down:
+          - action: number.set_value
+            target:
+              entity_id: "{{ tuya_volume }}"
+            data:
+              value: "{{ [10, (states(tuya_volume) | float(10) | int) - 10] | max }}"
+
+  # Stored copy of the station list: updated whenever the lamp reports a new
+  # list (end of a scan). HA restores this sensor after a restart.
+  - triggers:
+      - trigger: state
+        entity_id: *tuya_station_list
+    conditions:
+      - condition: template
+        value_template: >
+          {{ trigger.to_state.state not in ['unknown', 'unavailable', ''] }}
+    sensor:
+      - name: Lumos radio stations
+        unique_id: lumos_radio_stations
+        icon: mdi:playlist-music
+        # Each station is two bytes: MHz and tenths. Values outside the FM
+        # band (an empty list is reported as 0) are dropped.
+        state: >
+          {% set b = trigger.to_state.state | base64_decode(None) %}
+          {% set ns = namespace(n=0) %}
+          {% for i in range(0, (b | length) - 1, 2) %}
+            {% if 76 <= b[i] <= 108 %}{% set ns.n = ns.n + 1 %}{% endif %}
+          {% endfor %}
+          {{ ns.n }}
+        attributes:
+          stations: >
+            {% set b = trigger.to_state.state | base64_decode(None) %}
+            {% set ns = namespace(f=[]) %}
+            {% for i in range(0, (b | length) - 1, 2) %}
+              {% if 76 <= b[i] <= 108 %}
+                {% set ns.f = ns.f + [((b[i] * 10 + b[i + 1]) / 10) | round(1)] %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.f }}
+
+script:
+  lumos_radio_tune:
+    alias: Lumos radio tune
+    description: Turns the radio on if needed and tunes it to a frequency.
+    icon: mdi:radio
+    mode: restart
+    fields:
+      frequency:
+        description: Frequency in MHz, e.g. 88.5.
+        example: 88.5
+    # The Tuya Local entities, from the SETTINGS block at the top.
+    variables:
+      tuya_radio: *tuya_radio
+      tuya_radio_frequency: *tuya_radio_frequency
+    sequence:
+      - if: "{{ not is_state(tuya_radio, 'on') }}"
+        then:
+          - action: switch.turn_on
+            target:
+              entity_id: "{{ tuya_radio }}"
+          # The frequency control becomes available once the radio is on.
+          - wait_template: >
+              {{ states(tuya_radio_frequency) not in ['unknown', 'unavailable'] }}
+            timeout: 5
+            continue_on_timeout: false
+      - action: number.set_value
+        target:
+          entity_id: "{{ tuya_radio_frequency }}"
+        data:
+          value: "{{ frequency | float }}"
+
+  lumos_radio_step:
+    alias: Lumos radio next or previous station
+    description: Tunes to the next or previous saved station (wraps around).
+    icon: mdi:skip-next
+    mode: restart
+    fields:
+      direction:
+        description: next or previous.
+        example: next
+    variables:
+      tuya_radio_frequency: *tuya_radio_frequency
+      stations: >
+        {{ state_attr('sensor.lumos_radio_stations', 'stations')
+           | default([], true) }}
+      current: "{{ states(tuya_radio_frequency) | float(0) }}"
+      target: >
+        {% if stations | count == 0 %}
+          {{ none }}
+        {% elif direction == 'previous' %}
+          {% set lower = stations | select('lt', current - 0.05) | list %}
+          {{ lower | last if lower else stations | last }}
+        {% else %}
+          {% set higher = stations | select('gt', current + 0.05) | list %}
+          {{ higher | first if higher else stations | first }}
+        {% endif %}
+    sequence:
+      - condition: template
+        value_template: "{{ target is number }}"
+      - action: script.lumos_radio_tune
+        data:
+          frequency: "{{ target }}"
