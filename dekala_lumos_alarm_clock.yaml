@@ -1,24 +1,33 @@
 # `tuya-local` configuration for the Dekala Lumos sunrise alarm
-# clock (`e1xp7w`).
+# clock (data model `e1xp7w`).
 #
 # Working features:
-# - color, ambient and night lights with brightness/color control
-# - Alarm 1/2 scheduling, snooze/stop, radio tuning, volume and display settings
+# - colour, ambient (9 effects) and night lights with brightness/colour
+#   control; light state follows the lamp's mode report (DP 134)
+# - Alarm 1/2 scheduling, alarm state (ringing/snoozed/idle), snooze/stop
+# - built-in sounds, FM radio with tuning, station scan and station list,
+#   volume, display settings
 # - manual clock time setting when network time sync is disabled
 #
-# Known limitations:
-# - alarm raw payloads may need one-time initialization via
-#   `Alarm 1 reset` / `Alarm 2 reset`
-#   (using force: true is not working here)
-# - light tones can differ slightly from the Tuya app
+# Known device limitations (firmware; not fixable here):
+# - several DPs are missing from the status reply (103, 109, 111, 126, 127,
+#   132, 133 and others), so after an HA restart they are unknown until the
+#   lamp reports them. Effect and alarm field changes fail until then
+#   ("Cannot mask unknown current value"). Workarounds: the Sunrise effect
+#   button or the lamp's top knob (effects); the app or the reset buttons
+#   (alarms). Do not use force: true: it knocked the lamp off the network.
+# - while a wake light runs, the lamp does not report the light as on
+# - while an alarm rings, the lamp ignores all light commands; when an alarm
+#   is stopped, the lamp switches its light off without reporting it, so HA
+#   shows the light on until it is turned off once
+# - turning the light on with the top knob starts at a default brightness
+#   that is not reported
+# - colours can differ slightly from the Tuya app
 #
 # Not yet exposed:
 # - DP120 `lcd_icon_display`: LCD icon visibility for
 #   temperature / humidity / weather / UV
-# - DP131 `radio_searching`: start / stop automatic FM station scan
-# - DP132 `radio_list`: stored station list / presets after scan
-# - decoded weather/alarm runtime sensors from DP113 / DP126
-#   (raw diagnostics are present)
+# - decoded weather sensors from DP113 (raw diagnostics are present)
 
 name: Sunrise alarm clock
 
@@ -253,6 +262,18 @@ entities:
         name: switch
         type: boolean
 
+  # Alarms 1 and 2 are each one 14-byte raw value (DP 109 / DP 111); the
+  # alarm entities below edit single bytes of it through masks. Bytes:
+  #   0 hour, 1 minute, 2 repeat days (bits: 0x40 Mon ... 0x01 Sun; 0 once),
+  #   3 sound (0 none, 1-7 sounds, 8 radio), 4 sound effect (0 normal,
+  #   1 fade in, 2 fade out), 5 volume 1-10, 6 ring duration min,
+  #   7 wake light (0 none, otherwise ambient effect id + 1; confirmed for
+  #   8 = Sunrise), 8 light lead time min, 9 snooze (0 off, 1 on), 10 snooze
+  #   min, 11 snooze mode (0 sound, 1 sound and light, 2 light), 12-13 radio
+  #   MHz and tenths.
+  # Mask "0000000000FF0000000000000000" = byte 5, and so on (2 hex digits per
+  # byte). Alarm 2's entities repeat Alarm 1's with DP 111 and x: "2":
+  # change both together.
   - entity: siren
     translation_key: alarm_x
     translation_placeholders:
@@ -580,7 +601,7 @@ entities:
           - dps_val: 2
             value: light_only
 
-  # Alarm 2 configuration (DP 111 raw payload)
+  # Alarm 2 configuration (DP 111 raw payload); mirrors Alarm 1 above.
   - entity: time
     translation_key: alarm_x_time
     translation_placeholders:
