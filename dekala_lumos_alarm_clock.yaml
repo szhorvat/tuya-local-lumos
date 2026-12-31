@@ -173,6 +173,10 @@ entities:
               min: 0
               max: 1000
 
+  # The device has 10 volume steps: the value is the step x 10 (10-100);
+  # values within the same ten are the same step, below 10 does nothing.
+  # While nothing plays the device reports 5, an idle marker, shown as
+  # unknown here.
   - entity: number
     translation_key: volume
     mode: slider
@@ -181,9 +185,14 @@ entities:
         name: value
         type: integer
         range:
-          min: 5
+          min: 10
           max: 100
         unit: "%"
+        mapping:
+          - dps_val: 5
+            value: null
+            step: 10
+          - step: 10
 
   - entity: switch
     name: Sleep aid
